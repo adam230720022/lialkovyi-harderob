@@ -191,13 +191,13 @@ function spread(){const l=S(),len=q=>{let s=0;const a=[0];for(let i=1;i<=q.lengt
 function startWarp(m){const l=S();if(!l)return;W={id:l.id,P:rest(),pins:[],u:[],mode:m||'grid',c:[],out:outline(A.get(l.img)),was:{...V}};spread();W.base=W.P.slice();W.sl={t:0,m:0,b:0,at:0,ab:0};
   $('#toast').textContent='';ui();const r=cv.getBoundingClientRect(),s=clamp(Math.min((r.width-60)/(l.w*1.25),(r.height-70)/(l.h*1.25)),.4,14);V.s=s;V.x=r.width/2+8-l.x*s;V.y=r.height/2+6-l.y*s;if(W.mode==='auto')autoFit();redraw()}
 const push=()=>{W.u.push(W.P.slice());if(W.u.length>60)W.u.shift();$('#wun').disabled=false};
-async function endWarp(ok){const w=W,l=S(),ch=w.u.length>0;W=null;views[G]=V=w.was;if(ok&&l&&ch){const c=A.get(l.img);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<w.P.length;i+=2){x0=Math.min(x0,w.P[i]);x1=Math.max(x1,w.P[i]);y0=Math.min(y0,w.P[i+1]);y1=Math.max(y1,w.P[i+1])}
+async function endWarp(ok){if(!W)return;const w=W,l=S(),ch=w.u.length>0;W=null;$('#warp').replaceChildren();if(ok&&ch)toast('Зберігаю…');views[G]=V=w.was;if(ok&&l&&ch){const c=A.get(l.img);let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(let i=0;i<w.P.length;i+=2){x0=Math.min(x0,w.P[i]);x1=Math.max(x1,w.P[i]);y0=Math.min(y0,w.P[i+1]);y1=Math.max(y1,w.P[i+1])}
     const k=Math.min(1,2600/Math.max((x1-x0)*c.width,(y1-y0)*c.height)),sx=c.width*k,sy=c.height*k,ox=2-x0*sx,oy=2-y0*sy,g=field(c,w.P,[sx,0,ox,0,sy,oy],(x1-x0)*sx+4,(y1-y0)*sy+4),o=mk(g.width,g.height);o.getContext('2d').drawImage(g,0,0);const b=bbox(o);
     if(b){const id=await addAsset(crop(o,b));let orig=null;const src=l.o&&await asset(l.o);
       if(src){const s=mk(c.width,c.height);s.getContext('2d').drawImage(src,-(l.ox|0),-(l.oy|0));const t=field(s,w.P,[sx,0,ox,0,sy,oy],(x1-x0)*sx+4,(y1-y0)*sy+4),q=mk(t.width,t.height);q.getContext('2d').drawImage(t,0,0);orig=await addAsset(q)}
       mark();Object.assign(l,place(l,{x:(b.x-ox)/k,y:(b.y-oy)/k,w:b.w/k,h:b.h/k},c.width,c.height),{img:id,o:orig,ox:b.x,oy:b.y})}persist()}ui()}
 
-const leave=()=>W.u.length?ask('Закрити без збереження підгонки?','Закрити',()=>endWarp(false)):endWarp(false);
+const leave=()=>!W?undefined:W.u.length?ask('Закрити без збереження підгонки?','Закрити',()=>endWarp(false)):endWarp(false);
 const pinW=(u,v,l)=>{let k=1;for(const p of W.pins)k*=1-ss(Math.abs(u-p.u)/p.r)*ss(Math.abs(v-p.v)/p.r);for(const p of W.c)if(p.lock){const d=Math.hypot((u-p.u)*l.w,(v-p.v)*l.h)/(W.gap*1.3);if(d<1)k*=1-(1-d*d)**2}return k};
 // перетягування з вагами; sym — дзеркально відносно середини речі
 function puller(wt){const l=S(),P0=W.P.slice(),n=FV*FV,a=new Float32Array(n),b=new Float32Array(n);for(let j=0,k=0;j<FV;j++)for(let i=0;i<FV;i++,k++){const u=i/FN,v=j/FN,p=pinW(u,v,l);a[k]=wt(u,v)*p;if(FOPT.sym)b[k]=wt(1-u,v)*p}
