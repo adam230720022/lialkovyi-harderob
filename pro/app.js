@@ -377,7 +377,7 @@ function lineOpts(fn){const sel_=h('select',{'aria-label':'Обводка',oncha
 // річ на прозорому тлі з полем pad мм; o: {c, iw, ih (мм), rot, flip, w, h (мм після повороту)}
 function renderItem(o,k,pad){const t=mk((o.w+pad*2)*k,(o.h+pad*2)*k),y=t.getContext('2d');y.imageSmoothingQuality='high';y.translate(t.width/2,t.height/2);if(o.turn)y.rotate(Math.PI/2);y.scale(k,k);y.rotate(o.rot);if(o.flip)y.scale(-1,1);y.drawImage(o.c,-o.iw/2,-o.ih/2,o.iw,o.ih);return t}
 const bounds=o=>{const c=Math.abs(Math.cos(o.rot)),s=Math.abs(Math.sin(o.rot));o.w=o.iw*c+o.ih*s;o.h=o.iw*s+o.ih*c;return o};
-function drawPage(p,dpi,opt){const k=dpi/25.4,c=mk(PW*k,PH*k),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';
+function drawPage(p,dpi,opt){const k=dpi/25.4,c=mk(PW*k,PH*k),x=c.getContext('2d');if(!opt.clear){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.imageSmoothingQuality='high';
   for(const o of p.o){const t=mk(o.pw*k,o.ph*k),y=t.getContext('2d');y.imageSmoothingQuality='high';y.translate(t.width/2,t.height/2);if(o.turn)y.rotate(Math.PI/2);y.scale(k,k);y.rotate(o.rot);if(o.flip)y.scale(-1,1);y.drawImage(o.c,-o.iw/2,-o.ih/2,o.iw,o.ih);
     x.drawImage(decorate(t,k,opt),o.px*k,o.py*k)}return c}
 // записує щільність у PNG, щоб картинка пам'ятала свій розмір у міліметрах
@@ -388,6 +388,10 @@ async function pdf(pages,opt){const enc=new TextEncoder(),parts=[],off=[];let n=
   for(let i=0;i<pages.length;i++){const c=pages[i].render?pages[i].render():drawPage(pages[i],300,opt),j=new Uint8Array(await(await toBlob(c,'image/jpeg',.94)).arrayBuffer()),a=3+i*3,s=`q ${pt(PW)} 0 0 ${pt(PH)} 0 0 cm /I Do Q`;obj(a,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pt(PW)} ${pt(PH)}]/Resources<</XObject<</I ${a+1} 0 R>>>>/Contents ${a+2} 0 R>>`);
     off[a+1]=n;add(`${a+1} 0 obj\n<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>\nstream\n`);add(j);add('\nendstream\nendobj\n');obj(a+2,`<</Length ${s.length}>>\nstream\n${s}\nendstream`);c.width=1}
   const x0=n,cnt=3+pages.length*3;add(`xref\n0 ${cnt}\n0000000000 65535 f \n`);for(let i=1;i<cnt;i++)add(String(off[i]).padStart(10,'0')+' 00000 n \n');add(`trailer\n<</Size ${cnt}/Root 1 0 R>>\nstartxref\n${x0}\n%%EOF`);return new Blob(parts,{type:'application/pdf'})}
+// тло картинок PNG: біле чи прозоре (PDF і друк завжди на білому папері)
+let CLEAR=false;
+function clearOpt(){const s=h('select',{'aria-label':'Тло картинки PNG',onchange:e=>{CLEAR=e.target.value==='t';put('kv','clear',CLEAR).catch(fail)}},h('option',{value:'w'},'Біле'),h('option',{value:'t'},'Без фону'));const box=h('div',{},lab('Тло картинки PNG',s));
+  get('kv','clear').then(v=>{CLEAR=!!v;s.value=CLEAR?'t':'w'});return box}
 async function printSheet(){let src='scene',run=0;const skip=new Set(),pv=h('div'),info=hint(''),list=h('div');pv.className='pg';let pages=[];
   const pool=()=>src==='scene'?L().filter(l=>!l.hide).map(l=>({k:l.id,img:l.img,iw:l.w,ih:l.h,rot:l.rot,flip:l.flip,name:l.name||secName(l.sec)})):items.filter(i=>i.g===G&&(i.sec==='doll'?!curDoll()||i.id===curDoll():mine(i))).map(i=>({k:i.id,img:i.img,iw:i.w*D().H,ih:i.h*D().H,rot:i.rot||0,flip:i.flip,name:i.name}));
   const go=async()=>{const me=++run,ob=[];for(const o of pool())if(!skip.has(o.k)){o.c=await asset(o.img);if(o.c)ob.push(bounds(o))}if(me!==run)return;pages=pack(ob,gapOf(LINE));const big=ob.filter(o=>o.big);pv.replaceChildren(...pages.slice(0,12).map(p=>drawPage(p,50,LINE)));info.textContent=`Аркушів A4: ${pages.length}. Лялька ${D().H} мм.`+(big.length?` Не вміщається на аркуш: ${big.map(o=>o.name).join(', ')}. Зменшіть зріст ляльки.`:'')};
@@ -395,8 +399,8 @@ async function printSheet(){let src='scene',run=0;const skip=new Set(),pv=h('div
   const ss_=h('select',{onchange:e=>{src=e.target.value;fill();go().catch(fail)}},h('option',{value:'scene'},'Те, що на сцені'),h('option',{value:'all'},'Увесь гардероб цієї ляльки'));
   const out=fn=>async b=>{if(!pages.length)return toast('Немає чого друкувати');b.disabled=true;try{await fn()}finally{b.disabled=false}};
   const file=m=>out(async()=>send(await pdf(pages,LINE),'lialka.pdf',m));
-  const png=out(async()=>{const n=pages.length;for(let i=0;i<n;i++){const c=drawPage(pages[i],300,LINE);await send(await withDpi(await toBlob(c),300),`lialka-${i+1}.png`,'save');c.width=1}if(n>1)toast('Збережено картинок: '+n)});
-  sheet('Друк у справжньому розмірі',[pv,info,lab('Що друкувати',ss_),lineOpts(()=>go().catch(fail)),hint('У вікні друку виберіть масштаб 100 %, без «За розміром сторінки».'),list],[btn('Поділитися',file('share')),btn('PDF',file('save')),btn('PNG',png),btn('Друк',file('print'),1)]);fill();await go()}
+  const png=out(async()=>{const n=pages.length;for(let i=0;i<n;i++){const c=drawPage(pages[i],300,{...LINE,clear:CLEAR});await send(await withDpi(await toBlob(c),300),`lialka-${i+1}.png`,'save');c.width=1}if(n>1)toast('Збережено картинок: '+n)});
+  sheet('Друк у справжньому розмірі',[pv,info,lab('Що друкувати',ss_),lineOpts(()=>go().catch(fail)),clearOpt(),hint('У вікні друку виберіть масштаб 100 %, без «За розміром сторінки».'),list],[btn('Поділитися',file('share')),btn('PDF',file('save')),btn('PNG',png),btn('Друк',file('print'),1)]);fill();await go()}
 
 /* ---------- збереження однієї речі ---------- */
 // r: {img, iw, ih (мм), rot, flip, name}
@@ -419,8 +423,8 @@ async function send(blob,name,mode){const d=new Date(),st=d.getFullYear()+String
   if(!N){const a=h('a',{href:URL.createObjectURL(blob),download:name});a.click();return}
   if(!N.begin(name,blob.type))throw new Error('немає місця для файлу');const z=786432;for(let i=0;i<blob.size;i+=z)if(!N.chunk(await b64(blob.slice(i,i+z))))throw new Error('файл не записався');N.finish(mode)}
 window.saved=(ok,m)=>toast(m);
-async function lookPng(only){const ls=only?[only]:L().filter(l=>!l.hide);if(!ls.length)throw new Error('сцена порожня');let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const l of ls){const q=Math.abs(Math.cos(l.rot)),s=Math.abs(Math.sin(l.rot)),w=(l.w*q+l.h*s)/2,H=(l.w*s+l.h*q)/2;a=Math.min(a,l.x-w);c=Math.max(c,l.x+w);b=Math.min(b,l.y-H);d=Math.max(d,l.y+H)}
-  const m=only?0:5,k=Math.min(300/25.4,4000/(Math.max(c-a,d-b)+2*m)),o=mk((c-a+2*m)*k,(d-b+2*m)*k),x=o.getContext('2d');if(!only){x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height)}x.imageSmoothingQuality='high';x.scale(k,k);x.translate(m-a,m-b);for(const l of ls)drawLayer(x,l);return toBlob(o)}
+async function lookPng(only,clear){const ls=only?[only]:L().filter(l=>!l.hide);if(!ls.length)throw new Error('сцена порожня');let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const l of ls){const q=Math.abs(Math.cos(l.rot)),s=Math.abs(Math.sin(l.rot)),w=(l.w*q+l.h*s)/2,H=(l.w*s+l.h*q)/2;a=Math.min(a,l.x-w);c=Math.max(c,l.x+w);b=Math.min(b,l.y-H);d=Math.max(d,l.y+H)}
+  const m=only?0:5,k=Math.min(300/25.4,4000/(Math.max(c-a,d-b)+2*m)),o=mk((c-a+2*m)*k,(d-b+2*m)*k),x=o.getContext('2d');if(!only&&!clear){x.fillStyle='#fff';x.fillRect(0,0,o.width,o.height)}x.imageSmoothingQuality='high';x.scale(k,k);x.translate(m-a,m-b);for(const l of ls)drawLayer(x,l);return toBlob(o)}
 async function backup(mode){const out=['LIALKA1\n'],ks=await keys('assets'),used=new Set([...items,...docs.f.layers,...docs.m.layers].flatMap(i=>[i.img,i.o]).concat(pageAssets()));out.push(JSON.stringify({t:'pages',v:PAGES})+'\n');out.push(JSON.stringify({t:'state',docs,G})+'\n');items.forEach(v=>out.push(JSON.stringify({t:'items',v})+'\n'));sets.forEach(v=>out.push(JSON.stringify({t:'sets',v})+'\n'));
   for(const k of ks)if(used.has(k)){const r=await get('assets',k);out.push(new Blob([JSON.stringify({t:'asset',k,w:r.w,h:r.h,b:await b64(r.blob)})+'\n']))}await send(new Blob(out,{type:'application/octet-stream'}),'garderob.lialka',mode)}
 $('#pickb').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(await f.slice(0,7).text()!=='LIALKA1')return toast('Це не резервна копія гардероба');
