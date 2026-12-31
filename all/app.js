@@ -467,7 +467,7 @@ async function dropStarter(){const gone=new Set(items.filter(i=>/^(std|try)-/.te
   for(const g of'fm')docs[g].layers=docs[g].layers.filter(l=>!gone.has(l.item));
   for(const s of sets.slice()){const left=s.items.filter(id=>!gone.has(id));if(left.length===s.items.length)continue;s.items=left;if(left.length)await put('sets',s.id,s);else{await rm('sets',s.id);sets.splice(sets.indexOf(s),1)}}}
 
-(async()=>{await openDB();try{navigator.storage&&navigator.storage.persist&&await navigator.storage.persist()}catch(_){}
+(async()=>{if(document.readyState==='loading')await new Promise(ok=>document.addEventListener('DOMContentLoaded',ok,{once:true}));await openDB();try{navigator.storage&&navigator.storage.persist&&await navigator.storage.persist()}catch(_){}
   items=await all('items');sets=await all('sets');Object.assign(LINE,await get('kv','line'));MULTI=!!await get('kv','multi');PAGES=await get('kv','pages')||[];MOCKS=await get('kv','mocks')||[];MYBG=await get('kv','mybg')||[...new Set(MOCKS.map(m=>m.bgImg).filter(Boolean))];const st=await get('kv','state');if(st){for(const g of'fm')docs[g]=st.docs[g];G=st.G}
   await dropStarter();await assignOwners();
   await flush();const used=new Set([...items,...docs.f.layers,...docs.m.layers].flatMap(i=>[i.img,i.o]).concat(pageAssets(),mockAssets()));for(const k of await keys('assets'))if(!used.has(k))await rm('assets',k);
